@@ -2,6 +2,7 @@ mod db;
 mod extract;
 mod sources {
     pub mod apple;
+    pub mod google;
 }
 
 use anyhow::{bail, Context, Result};
@@ -31,6 +32,8 @@ pub struct Config {
     concurrency: usize,
     delay: Duration,
     apple_locations: Vec<String>,
+    /// ISO country codes to keep from Google's worldwide list; empty = all.
+    google_countries: Vec<String>,
     /// 0 = run once and exit.
     interval: Duration,
 }
@@ -48,6 +51,7 @@ impl Config {
             concurrency: var("CONCURRENCY", "4").parse::<usize>()?.max(1),
             delay: Duration::from_millis(var("REQUEST_DELAY_MS", "250").parse()?),
             apple_locations: list(var("APPLE_LOCATIONS", "postLocation-USA")),
+            google_countries: list(var("GOOGLE_COUNTRIES", "US")),
             interval: Duration::from_secs(var("SCRAPE_INTERVAL_HOURS", "0").parse::<u64>()? * 3600),
         })
     }
@@ -78,6 +82,7 @@ async fn main() -> Result<()> {
         for source in &cfg.sources {
             let saved = match source.as_str() {
                 "apple" => sources::apple::scrape(&cfg, &pool).await,
+                "google" => sources::google::scrape(&cfg, &pool).await,
                 other => bail!("unknown source {other:?}"),
             };
             match saved {

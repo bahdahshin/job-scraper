@@ -23,12 +23,15 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-jobs}:${POSTGRES_PASSWORD:-jobs}@db:5432/${POSTGRES_DB:-jobs}
-      SOURCES: apple
+      # Comma-separated; each runs in turn.
+      SOURCES: ${SOURCES:-apple,google}
       # 0 = all pages (Apple US has ~240 pages of 20). Set e.g. 2 for a quick test.
       MAX_PAGES: ${MAX_PAGES:-0}
       CONCURRENCY: ${CONCURRENCY:-4}
       REQUEST_DELAY_MS: ${REQUEST_DELAY_MS:-250}
       APPLE_LOCATIONS: postLocation-USA
+      # Google lists jobs worldwide; keep these ISO country codes (empty = all).
+      GOOGLE_COUNTRIES: US
       # 0 = scrape once and exit; e.g. 24 = rescrape daily.
       SCRAPE_INTERVAL_HOURS: ${SCRAPE_INTERVAL_HOURS:-0}
     restart: "no"

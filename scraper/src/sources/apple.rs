@@ -38,6 +38,7 @@ struct SearchResult {
     posting_title: String,
     job_summary: Option<String>,
     transformed_posting_title: Option<String>,
+    #[serde(rename = "postDateInGMT")]
     post_date_in_gmt: Option<String>,
     #[serde(default)]
     locations: Vec<Location>,
