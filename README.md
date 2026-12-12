@@ -47,6 +47,31 @@ Rows are upserted on `(company, external_id)`, so rerunning refreshes existing j
 
 Compensation is stored as published: a few postings (mostly Apple hourly roles) give `$/hr` figures, which you can spot by `/hr` in `compensation_text`. Postings without a pay range or a stated number of years have `NULL` there.
 
+## Dashboard
+
+`dashboard/` is a [Laravel Rust](https://laravel.com/rust) (beta, `laravel-rust` 0.3) app that charts required years of experience against the median advertised minimum and maximum base pay, for all companies or one. Hourly roles are excluded, and years backed by fewer than 5 postings are hidden unless you toggle them on.
+
+```bash
+docker compose up -d --build dashboard   # first build compiles for ~10–15 min
+```
+
+It listens on `127.0.0.1:8000` on this machine only (set `DASHBOARD_HOST=0.0.0.0` in `.env` to expose it). From your own computer, open it through an SSH tunnel and browse to http://localhost:8000:
+
+```bash
+ssh -L 8000:localhost:8000 <user>@<server>
+```
+
+In production the app only answers requests for the host in `APP_URL` (`localhost`), so use `localhost`, not `127.0.0.1`. The chart data is also available as JSON at `/api/experience-pay?company=apple|google&min_jobs=N`.
+
+`.env` needs `DASHBOARD_APP_KEY=base64:<32 random bytes>` alongside `DATABASE_URL`.
+
+**Don't point `laravel migrate` or `cargo test` at Supabase.** The tests reset the database they run against, and the scaffold's queue tables would collide with the scraper's `jobs` table (the scaffold migrations were removed for this reason). Run the tests against a throwaway Postgres:
+
+```bash
+docker run -d --rm --name testdb -p 127.0.0.1:55432:5432 -e POSTGRES_PASSWORD=test postgres:17
+cd dashboard && DATABASE_URL=postgres://postgres:test@127.0.0.1:55432/postgres cargo test
+```
+
 ## Settings (environment)
 
 | variable | default | meaning |
@@ -59,6 +84,8 @@ Compensation is stored as published: a few postings (mostly Apple hourly roles) 
 | `APPLE_LOCATIONS` | `postLocation-USA` | Apple location filter |
 | `GOOGLE_COUNTRIES` | `US` | ISO country codes to keep from Google (empty = all) |
 | `DATABASE_URL` | (required, from `.env`) | Postgres connection string |
+| `DASHBOARD_APP_KEY` | (required for the dashboard) | Laravel app key |
+| `DASHBOARD_HOST` / `DASHBOARD_PORT` | `127.0.0.1` / `8000` | where the dashboard listens |
 
 ## Adding a company
 

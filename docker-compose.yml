@@ -20,3 +20,17 @@ services:
       # 0 = scrape once and exit; e.g. 24 = rescrape daily.
       SCRAPE_INTERVAL_HOURS: ${SCRAPE_INTERVAL_HOURS:-0}
     restart: "no"
+
+  dashboard:
+    build: ./dashboard
+    # Same reason as the scraper: Supabase's direct host is IPv6-only.
+    network_mode: host
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
+      APP_KEY: ${DASHBOARD_APP_KEY:?set DASHBOARD_APP_KEY in .env}
+      APP_NAME: Job dashboard
+      # 127.0.0.1 keeps the dashboard off the public internet; set DASHBOARD_HOST=0.0.0.0 to expose it.
+      SERVER_HOST: ${DASHBOARD_HOST:-127.0.0.1}
+      SERVER_PORT: ${DASHBOARD_PORT:-8000}
+      APP_URL: http://localhost:${DASHBOARD_PORT:-8000}
+    restart: unless-stopped
