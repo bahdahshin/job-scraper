@@ -1,11 +1,19 @@
 # job-scraper
 
-A Rust scraper that collects job posts and stores them in Postgres, run with Docker Compose.
+A Rust scraper that collects job posts and stores them in Postgres (hosted on Supabase), run with Docker Compose.
 
 | Source | What it scrapes | How |
 |---|---|---|
 | `apple` | jobs.apple.com, US postings (~4,800) | the site's JSON search and job-detail API |
 | `google` | Google careers, US postings (~1,600 of ~2,900 worldwide) | the published jobs sitemap, then each job page's embedded data (Google's robots.txt disallows paging through search results but allows job pages) |
+
+Put the database connection string in `.env` (git-ignored); percent-encode special characters in the password:
+
+```bash
+DATABASE_URL=postgresql://postgres:<password>@db.<project>.supabase.co:5432/postgres?sslmode=require
+```
+
+The scraper creates the `jobs` table on first run. Any Postgres works; for Supabase's IPv6-only direct host the scraper runs on the host network (`network_mode: host`).
 
 ```bash
 docker compose up --build                         # full run, all sources: about 1h10m (Apple ~1h, Google ~6 min)
@@ -13,11 +21,13 @@ SOURCES=google docker compose run --rm scraper    # one source only
 MAX_PAGES=2 docker compose up --build             # quick test: 40 jobs per source
 ```
 
-Query the results:
+Query the results in the Supabase SQL editor or Table editor, or from a shell:
 
 ```bash
-docker compose exec db psql -U jobs -d jobs -c "SELECT company, title, years_experience, compensation_min, compensation_max, url FROM jobs LIMIT 20;"
+set -a && . ./.env && set +a && docker run --rm --network host postgres:17 psql "$DATABASE_URL" -c "SELECT company, title, years_experience, compensation_min, compensation_max, url FROM jobs LIMIT 20;"
 ```
+
+Row-level security is enabled on `jobs` with no policies, so Supabase's public web API (anon/authenticated keys) can't read or write it; the database owner login used here can. Add a policy if you want the API to read it.
 
 ## Table `jobs`
 
@@ -48,7 +58,7 @@ Compensation is stored as published: a few postings (mostly Apple hourly roles) 
 | `SCRAPE_INTERVAL_HOURS` | `0` (run once) | rescrape on a loop inside the container |
 | `APPLE_LOCATIONS` | `postLocation-USA` | Apple location filter |
 | `GOOGLE_COUNTRIES` | `US` | ISO country codes to keep from Google (empty = all) |
-| `POSTGRES_USER` / `_PASSWORD` / `_DB` / `_PORT` | `jobs` / `jobs` / `jobs` / `5432` | database settings |
+| `DATABASE_URL` | (required, from `.env`) | Postgres connection string |
 
 ## Adding a company
 

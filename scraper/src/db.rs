@@ -21,6 +21,10 @@ CREATE TABLE IF NOT EXISTS jobs (
     UNIQUE (company, external_id)
 );
 CREATE INDEX IF NOT EXISTS jobs_company_idx ON jobs (company);
+-- Supabase serves public tables through its web API; with RLS on and no
+-- policies, that API can't touch the table, while the owner (this scraper's
+-- login) still can. Harmless on plain Postgres.
+ALTER TABLE jobs ENABLE ROW LEVEL SECURITY;
 "#;
 
 pub async fn migrate(pool: &PgPool) -> sqlx::Result<()> {
