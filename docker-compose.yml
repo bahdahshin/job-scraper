@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-jobs}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-jobs}
+      POSTGRES_DB: ${POSTGRES_DB:-jobs}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  scraper:
+    build: ./scraper
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-jobs}:${POSTGRES_PASSWORD:-jobs}@db:5432/${POSTGRES_DB:-jobs}
+      SOURCES: apple
+      # 0 = all pages (Apple US has ~240 pages of 20). Set e.g. 2 for a quick test.
+      MAX_PAGES: ${MAX_PAGES:-0}
+      CONCURRENCY: ${CONCURRENCY:-4}
+      REQUEST_DELAY_MS: ${REQUEST_DELAY_MS:-250}
+      APPLE_LOCATIONS: postLocation-USA
+      # 0 = scrape once and exit; e.g. 24 = rescrape daily.
+      SCRAPE_INTERVAL_HOURS: ${SCRAPE_INTERVAL_HOURS:-0}
+    restart: "no"
+
+volumes:
+  pgdata:
