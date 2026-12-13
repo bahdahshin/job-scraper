@@ -7,13 +7,13 @@ A Rust scraper that collects job posts and stores them in Postgres (hosted on Su
 | `apple` | jobs.apple.com, US postings (~4,800) | the site's JSON search and job-detail API |
 | `google` | Google careers, US postings (~1,600 of ~2,900 worldwide) | the published jobs sitemap, then each job page's embedded data (Google's robots.txt disallows paging through search results but allows job pages) |
 
-Put the database connection string in `.env` (git-ignored); percent-encode special characters in the password:
+Put the database connection string in `.env` (git-ignored); percent-encode special characters in the password. For Supabase, use the **session pooler** (IPv4, port 5432) from the project's Connect dialog:
 
 ```bash
-DATABASE_URL=postgresql://postgres:<password>@db.<project>.supabase.co:5432/postgres?sslmode=require
+DATABASE_URL=postgresql://postgres.<project>:<password>@aws-1-<region>.pooler.supabase.com:5432/postgres?sslmode=require
 ```
 
-The scraper creates the `jobs` table on first run. Any Postgres works; for Supabase's IPv6-only direct host the scraper runs on the host network (`network_mode: host`).
+Supabase's direct host (`db.<project>.supabase.co`) is IPv6-only and proved unreliable from this server, so the pooler is the default. Session mode supports prepared statements; the transaction pooler (port 6543) doesn't, so don't use it. The scraper creates the `jobs` table on first run, and any Postgres works.
 
 ```bash
 docker compose up --build                         # full run, all sources: about 1h10m (Apple ~1h, Google ~6 min)

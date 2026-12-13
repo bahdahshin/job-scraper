@@ -1,12 +1,13 @@
 services:
   scraper:
     build: ./scraper
-    # Supabase's direct database host is IPv6-only, and Docker's default bridge
-    # network has no IPv6, so the scraper uses the host's network.
+    # Host networking lets DATABASE_URL use either Supabase's IPv4 session pooler
+    # or its IPv6-only direct host (Docker's default bridge network has no IPv6).
     network_mode: host
     environment:
-      # Postgres connection string, kept in .env (not committed), e.g.
-      # DATABASE_URL=postgresql://postgres:<password>@db.<project>.supabase.co:5432/postgres?sslmode=require
+      # Postgres connection string, kept in .env (not committed). For Supabase, use the
+      # session pooler (IPv4, port 5432):
+      # DATABASE_URL=postgresql://postgres.<project>:<password>@aws-1-<region>.pooler.supabase.com:5432/postgres?sslmode=require
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
       # Comma-separated; each runs in turn.
       SOURCES: ${SOURCES:-apple,google}
@@ -23,11 +24,13 @@ services:
 
   dashboard:
     build: ./dashboard
-    # Same reason as the scraper: Supabase's direct host is IPv6-only.
+    # Same as the scraper.
     network_mode: host
     environment:
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
       APP_KEY: ${DASHBOARD_APP_KEY:?set DASHBOARD_APP_KEY in .env}
+      # Supabase's session pooler limits client connections; the scraper uses 5.
+      DB_MAX_CONNECTIONS: 3
       APP_NAME: Job dashboard
       # 127.0.0.1 keeps the dashboard off the public internet; set DASHBOARD_HOST=0.0.0.0 to expose it.
       SERVER_HOST: ${DASHBOARD_HOST:-127.0.0.1}
