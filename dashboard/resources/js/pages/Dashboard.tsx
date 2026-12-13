@@ -1,7 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
-type Company = 'apple' | 'google';
+type Company = 'anthropic' | 'apple' | 'google' | 'openai';
 
 interface Point {
     years: number;
@@ -18,8 +18,10 @@ interface Props {
 
 const companies: { value: Company | null; label: string }[] = [
     { value: null, label: 'All' },
+    { value: 'anthropic', label: 'Anthropic' },
     { value: 'apple', label: 'Apple' },
     { value: 'google', label: 'Google' },
+    { value: 'openai', label: 'OpenAI' },
 ];
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
@@ -44,7 +46,7 @@ export default function Dashboard({ points, company, minJobs }: Props) {
                         <h1 className="text-2xl font-semibold">Experience vs. compensation</h1>
                         <p className="text-sm text-[#706f6c] dark:text-[#A1A09A]">
                             Median advertised base pay range by required years of experience, from{' '}
-                            {totalJobs.toLocaleString()} scraped US job postings. Hourly roles are excluded.
+                            {totalJobs.toLocaleString()} scraped US job postings. Hourly roles and non-dollar pay are excluded.
                         </p>
                     </header>
 

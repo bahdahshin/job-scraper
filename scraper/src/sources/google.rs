@@ -9,15 +9,14 @@
 //!
 //! The record is a positional array; the indexes used are listed in `to_job`.
 
+use super::http::{self, fetch};
 use crate::{db, extract, Config, Job};
-use anyhow::{anyhow, Context, Result};
+use anyhow::{Context, Result};
 use futures::{stream, StreamExt};
 use regex::Regex;
-use reqwest::{Client, StatusCode};
 use serde_json::Value;
 use sqlx::PgPool;
 use std::sync::LazyLock;
-use std::time::Duration;
 
 const SITEMAP: &str = "https://www.google.com/about/careers/applications/jobs/sitemap.xml";
 const JOB_BASE: &str = "https://www.google.com/about/careers/applications/jobs/results/";
@@ -35,10 +34,7 @@ struct Entry {
 }
 
 pub async fn scrape(cfg: &Config, pool: &PgPool) -> Result<usize> {
-    let client = Client::builder()
-        .timeout(Duration::from_secs(30))
-        .user_agent("Mozilla/5.0 (X11; Linux x86_64) job-scraper/0.1")
-        .build()?;
+    let client = http::client()?;
 
     let xml = fetch(&client, SITEMAP).await.context("fetching sitemap")?;
     let mut entries: Vec<Entry> = LOC_RE
@@ -90,23 +86,6 @@ pub async fn scrape(cfg: &Config, pool: &PgPool) -> Result<usize> {
         println!("google: checked {checked}/{total}, saved {saved}");
     }
     Ok(saved)
-}
-
-/// GET with retries and backoff for transient failures.
-async fn fetch(client: &Client, url: &str) -> Result<String> {
-    let mut last_err = anyhow!("no attempts");
-    for attempt in 0..4u32 {
-        if attempt > 0 {
-            tokio::time::sleep(Duration::from_secs(2u64.pow(attempt))).await;
-        }
-        match client.get(url).send().await {
-            Ok(r) if r.status().is_success() => return Ok(r.text().await?),
-            Ok(r) if r.status() == StatusCode::NOT_FOUND => return Ok(String::new()),
-            Ok(r) => last_err = anyhow!("HTTP {}", r.status()),
-            Err(e) => last_err = e.into(),
-        }
-    }
-    Err(last_err)
 }
 
 fn parse_record(page: &str) -> Option<Value> {

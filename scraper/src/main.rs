@@ -1,8 +1,11 @@
 mod db;
 mod extract;
 mod sources {
+    pub mod anthropic;
     pub mod apple;
     pub mod google;
+    mod http;
+    pub mod openai;
 }
 
 use anyhow::{bail, Context, Result};
@@ -34,6 +37,8 @@ pub struct Config {
     apple_locations: Vec<String>,
     /// ISO country codes to keep from Google's worldwide list; empty = all.
     google_countries: Vec<String>,
+    /// ISO country codes to keep from Anthropic's and OpenAI's boards; empty = all.
+    countries: Vec<String>,
     /// 0 = run once and exit.
     interval: Duration,
 }
@@ -52,6 +57,7 @@ impl Config {
             delay: Duration::from_millis(var("REQUEST_DELAY_MS", "250").parse()?),
             apple_locations: list(var("APPLE_LOCATIONS", "postLocation-USA")),
             google_countries: list(var("GOOGLE_COUNTRIES", "US")),
+            countries: list(var("COUNTRIES", "US")),
             interval: Duration::from_secs(var("SCRAPE_INTERVAL_HOURS", "0").parse::<u64>()? * 3600),
         })
     }
@@ -83,6 +89,8 @@ async fn main() -> Result<()> {
             let saved = match source.as_str() {
                 "apple" => sources::apple::scrape(&cfg, &pool).await,
                 "google" => sources::google::scrape(&cfg, &pool).await,
+                "anthropic" => sources::anthropic::scrape(&cfg, &pool).await,
+                "openai" => sources::openai::scrape(&cfg, &pool).await,
                 other => bail!("unknown source {other:?}"),
             };
             match saved {

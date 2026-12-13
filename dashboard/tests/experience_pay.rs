@@ -8,16 +8,18 @@ async fn seed_jobs() {
              years_experience INTEGER,
              compensation_min NUMERIC(12, 2),
              compensation_max NUMERIC(12, 2),
-             compensation_text TEXT
+             compensation_text TEXT,
+             compensation_currency TEXT DEFAULT 'USD'
          );
-         INSERT INTO jobs VALUES
+         INSERT INTO jobs (company, years_experience, compensation_min, compensation_max, compensation_text) VALUES
              ('apple', 3, 100000, 200000, 'between $100,000 and $200,000'),
              ('apple', 3, 120000, 220000, 'between $120,000 and $220,000'),
              ('google', 3, 140000, 240000, 'US: $140000 - $240000'),
              ('apple', 3, 25, 35, 'between $25.00 and $35.00/hr'),
              ('apple', 5, 150000, 250000, 'between $150,000 and $250,000'),
              ('apple', NULL, 90000, 190000, 'between $90,000 and $190,000'),
-             ('apple', 4, NULL, NULL, NULL);"
+             ('apple', 4, NULL, NULL, NULL);
+         INSERT INTO jobs VALUES ('openai', 3, 150000, 200000, '£150K – £200K', 'GBP');"
     )
     .unprepared()
     .await
@@ -51,6 +53,30 @@ async fn filters_by_company_and_minimum_jobs(app: Application) {
         .await
         .assert_json_count(1)
         .assert_json_path("0.years", 3);
+}
+
+#[laravel::test]
+async fn openai_and_anthropic_count_only_dollar_pay(app: Application) {
+    seed_jobs().await;
+    db::query!(
+        "INSERT INTO jobs VALUES
+             ('openai', 3, 207000, 285000, '$207K – $285K • Offers Equity', 'USD'),
+             ('anthropic', 3, 190000, 235000, 'Annual Salary: $190,000—$235,000 USD', 'USD');"
+    )
+    .unprepared()
+    .await
+    .unwrap();
+
+    app.get("/api/experience-pay?company=openai&min_jobs=1")
+        .await
+        .assert_exact_json(json!([
+            { "years": 3, "jobs": 1, "median_min": 207000.0, "median_max": 285000.0 },
+        ]));
+
+    app.get("/api/experience-pay?company=anthropic&min_jobs=1")
+        .await
+        .assert_json_count(1)
+        .assert_json_path("0.median_max", 235000.0);
 }
 
 #[laravel::test]

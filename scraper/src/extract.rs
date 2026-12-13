@@ -19,6 +19,9 @@ static RANGE_RE: LazyLock<Regex> = LazyLock::new(|| {
 static SINGLE_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\$\s?([\d,]+(?:\.\d+)?)").unwrap());
 
+static ENTITY_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"&(#?[A-Za-z0-9]{1,8});").unwrap());
+
 static TAG_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"<[^>]*>").unwrap());
 
 /// Highest "N years" figure in the text (a posting asking for "5+ years of X and
@@ -69,6 +72,38 @@ pub fn strip_html(html: &str) -> String {
     TAG_RE.replace_all(&text, "").trim().to_string()
 }
 
+/// Decodes the HTML entities job boards use. Greenhouse escapes its HTML once
+/// more, so call this twice there.
+pub fn decode_entities(text: &str) -> String {
+    ENTITY_RE
+        .replace_all(text, |c: &regex::Captures| {
+            let named = match &c[1] {
+                "amp" => "&",
+                "lt" => "<",
+                "gt" => ">",
+                "quot" => "\"",
+                "apos" => "'",
+                "nbsp" => " ",
+                "mdash" => "—",
+                "ndash" => "–",
+                "rsquo" | "lsquo" => "'",
+                "ldquo" | "rdquo" => "\"",
+                "hellip" => "…",
+                "bull" => "•",
+                n if n.starts_with('#') => {
+                    let code = match n.strip_prefix("#x").or_else(|| n.strip_prefix("#X")) {
+                        Some(hex) => u32::from_str_radix(hex, 16).ok(),
+                        None => n[1..].parse().ok(),
+                    };
+                    return code.and_then(char::from_u32).map(String::from).unwrap_or_default();
+                }
+                _ => return c[0].to_string(),
+            };
+            named.to_string()
+        })
+        .into_owned()
+}
+
 fn sentence_around(text: &str, pos: usize) -> String {
     let start = text[..pos]
         .rfind(|c| c == '.' || c == '\n')
@@ -90,6 +125,12 @@ fn sentence_around(text: &str, pos: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn entities() {
+        assert_eq!(decode_entities("$1 &amp;mdash; $2"), "$1 &mdash; $2");
+        assert_eq!(decode_entities("$1 &mdash; $2 &#39;x&#x27; &bogus;"), "$1 — $2 'x' &bogus;");
+    }
 
     #[test]
     fn years() {
