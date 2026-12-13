@@ -1,14 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
-import {
-    CartesianGrid,
-    Legend,
-    Line,
-    LineChart,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from 'recharts';
+import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 type Company = 'apple' | 'google';
 
@@ -40,6 +31,8 @@ function query(company: Company | null, minJobs: number) {
 
 export default function Dashboard({ points, company, minJobs }: Props) {
     const totalJobs = points.reduce((sum, point) => sum + point.jobs, 0);
+    const payCeiling = Math.ceil(Math.max(0, ...points.map((point) => point.median_max)) / 50000) * 50000;
+    const payTicks = Array.from({ length: payCeiling / 50000 + 1 }, (_, i) => i * 50000);
 
     return (
         <>
@@ -50,8 +43,8 @@ export default function Dashboard({ points, company, minJobs }: Props) {
                     <header className="flex flex-col gap-1">
                         <h1 className="text-2xl font-semibold">Experience vs. compensation</h1>
                         <p className="text-sm text-[#706f6c] dark:text-[#A1A09A]">
-                            Median advertised base pay range by required years of experience, from {totalJobs.toLocaleString()} scraped
-                            US job postings. Hourly roles are excluded.
+                            Median advertised base pay range by required years of experience, from{' '}
+                            {totalJobs.toLocaleString()} scraped US job postings. Hourly roles are excluded.
                         </p>
                     </header>
 
@@ -80,13 +73,17 @@ export default function Dashboard({ points, company, minJobs }: Props) {
                             preserveScroll
                             className="text-[#706f6c] underline underline-offset-4 hover:text-black dark:text-[#A1A09A] dark:hover:text-white"
                         >
-                            {minJobs === 1 ? 'Hide years with fewer than 5 postings' : 'Show years with fewer than 5 postings'}
+                            {minJobs === 1
+                                ? 'Hide years with fewer than 5 postings'
+                                : 'Show years with fewer than 5 postings'}
                         </Link>
                     </div>
 
                     <section className="rounded-lg bg-white p-4 shadow-[inset_0px_0px_0px_1px_rgba(26,26,0,0.16)] dark:bg-[#161615] dark:shadow-[inset_0px_0px_0px_1px_#fffaed2d]">
                         {points.length === 0 ? (
-                            <p className="py-24 text-center text-sm text-[#706f6c]">No postings with both experience and pay yet.</p>
+                            <p className="py-24 text-center text-sm text-[#706f6c]">
+                                No postings with both experience and pay yet.
+                            </p>
                         ) : (
                             <ResponsiveContainer width="100%" height={440}>
                                 <LineChart data={points} margin={{ top: 16, right: 24, bottom: 24, left: 16 }}>
@@ -95,20 +92,51 @@ export default function Dashboard({ points, company, minJobs }: Props) {
                                         dataKey="years"
                                         type="number"
                                         domain={['dataMin', 'dataMax']}
+                                        ticks={points.map((point) => point.years)}
                                         allowDecimals={false}
                                         tick={{ fill: 'currentColor', fontSize: 12 }}
-                                        label={{ value: 'Years of experience required', position: 'bottom', offset: 4, fill: 'currentColor', fontSize: 12 }}
+                                        label={{
+                                            value: 'Years of experience required',
+                                            position: 'bottom',
+                                            offset: 4,
+                                            fill: 'currentColor',
+                                            fontSize: 12,
+                                        }}
                                     />
                                     <YAxis
+                                        domain={[0, payCeiling]}
+                                        ticks={payTicks}
                                         tickFormatter={usdShort}
                                         width={64}
                                         tick={{ fill: 'currentColor', fontSize: 12 }}
-                                        label={{ value: 'Base pay (USD)', angle: -90, position: 'insideLeft', fill: 'currentColor', fontSize: 12 }}
+                                        label={{
+                                            value: 'Base pay (USD)',
+                                            angle: -90,
+                                            position: 'insideLeft',
+                                            fill: 'currentColor',
+                                            fontSize: 12,
+                                        }}
                                     />
                                     <Tooltip content={<PointTooltip />} />
                                     <Legend verticalAlign="top" height={32} />
-                                    <Line type="monotone" dataKey="median_max" name="Max (median)" stroke="#F53003" strokeWidth={2} dot={{ r: 3 }} />
-                                    <Line type="monotone" dataKey="median_min" name="Min (median)" stroke="#2563eb" strokeWidth={2} dot={{ r: 3 }} />
+                                    <Line
+                                        type="monotone"
+                                        dataKey="median_max"
+                                        name="Max (median)"
+                                        isAnimationActive={false}
+                                        stroke="#F53003"
+                                        strokeWidth={2}
+                                        dot={{ r: 3 }}
+                                    />
+                                    <Line
+                                        type="monotone"
+                                        dataKey="median_min"
+                                        name="Min (median)"
+                                        isAnimationActive={false}
+                                        stroke="#2563eb"
+                                        strokeWidth={2}
+                                        dot={{ r: 3 }}
+                                    />
                                 </LineChart>
                             </ResponsiveContainer>
                         )}
