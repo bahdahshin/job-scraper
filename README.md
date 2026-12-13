@@ -55,13 +55,16 @@ Compensation is stored as published: a few postings (mostly Apple hourly roles) 
 docker compose up -d --build dashboard   # first build compiles for ~10–15 min
 ```
 
-It listens on `127.0.0.1:8000` on this machine only (set `DASHBOARD_HOST=0.0.0.0` in `.env` to expose it). From your own computer, open it through an SSH tunnel and browse to http://localhost:8000:
+By default it listens on `127.0.0.1:8000`, reachable only from this machine. To serve it on the public IP, set these in `.env` and run `docker compose up -d dashboard`:
 
 ```bash
-ssh -L 8000:localhost:8000 <user>@<server>
+DASHBOARD_HOST=0.0.0.0
+DASHBOARD_URL=http://<public-ip>:8000
 ```
 
-In production the app only answers requests for the host in `APP_URL` (`localhost`), so use `localhost`, not `127.0.0.1`. The chart data is also available as JSON at `/api/experience-pay?company=apple|google&min_jobs=N`.
+In production the app only answers requests for the host in `DASHBOARD_URL` (it becomes `APP_URL`; default `http://localhost:8000`), so other addresses get a `400`. Keep it on `localhost` and use an SSH tunnel (`ssh -L 8000:localhost:8000 <user>@<server>`) if it shouldn't be public. The dashboard has no login and serves plain HTTP.
+
+The chart data is also available as JSON at `/api/experience-pay?company=apple|google&min_jobs=N`.
 
 `.env` needs `DASHBOARD_APP_KEY=base64:<32 random bytes>` alongside `DATABASE_URL`.
 
@@ -86,6 +89,7 @@ cd dashboard && DATABASE_URL=postgres://postgres:test@127.0.0.1:55432/postgres c
 | `DATABASE_URL` | (required, from `.env`) | Postgres connection string |
 | `DASHBOARD_APP_KEY` | (required for the dashboard) | Laravel app key |
 | `DASHBOARD_HOST` / `DASHBOARD_PORT` | `127.0.0.1` / `8000` | where the dashboard listens |
+| `DASHBOARD_URL` | `http://localhost:8000` | the address people browse to (requests for other hosts get a 400) |
 
 ## Adding a company
 

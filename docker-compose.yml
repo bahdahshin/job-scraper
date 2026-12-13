@@ -35,5 +35,6 @@ services:
       # 127.0.0.1 keeps the dashboard off the public internet; set DASHBOARD_HOST=0.0.0.0 to expose it.
       SERVER_HOST: ${DASHBOARD_HOST:-127.0.0.1}
       SERVER_PORT: ${DASHBOARD_PORT:-8000}
-      APP_URL: http://localhost:${DASHBOARD_PORT:-8000}
+      # The app answers only requests for this host; set it to the address people browse to.
+      APP_URL: ${DASHBOARD_URL:-http://localhost:8000}
     restart: unless-stopped
