@@ -24,6 +24,8 @@ services:
 
   dashboard:
     build: ./dashboard
+    # Deployed on Vercel; only starts here when asked: docker compose --profile dashboard up -d
+    profiles: ["dashboard"]
     # Same as the scraper.
     network_mode: host
     environment:
