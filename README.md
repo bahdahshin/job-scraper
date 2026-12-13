@@ -59,7 +59,8 @@ By default it listens on `127.0.0.1:8000`, reachable only from this machine. To 
 
 ```bash
 DASHBOARD_HOST=0.0.0.0
-DASHBOARD_URL=http://<public-ip>:8000
+DASHBOARD_PORT=80
+DASHBOARD_URL=http://<public-ip>
 ```
 
 In production the app only answers requests for the host in `DASHBOARD_URL` (it becomes `APP_URL`; default `http://localhost:8000`), so other addresses get a `400`. Keep it on `localhost` and use an SSH tunnel (`ssh -L 8000:localhost:8000 <user>@<server>`) if it shouldn't be public. The dashboard has no login and serves plain HTTP.
