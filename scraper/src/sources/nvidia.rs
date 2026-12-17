@@ -19,6 +19,9 @@ const PAGE_SIZE: usize = 10;
 /// The API answers 403 for a while after a few hundred quick requests, so this
 /// source goes one request at a time, at least a second apart (~30 min in all).
 const MIN_DELAY: Duration = Duration::from_secs(1);
+/// When it still blocks us (403/429), wait this long and try again, this many times.
+const BLOCKED_WAIT: Duration = Duration::from_secs(180);
+const BLOCKED_TRIES: u32 = 10;
 
 /// "187,500 USD – 364,000 USD" (one per level; a posting may list several).
 static RANGE_RE: LazyLock<Regex> = LazyLock::new(|| {
@@ -87,7 +90,7 @@ pub async fn scrape(cfg: &Config, pool: &PgPool) -> Result<usize> {
     let mut start = 0usize;
     loop {
         let url = format!("{API}/search?domain=nvidia.com&query=&location=&start={start}&num={PAGE_SIZE}");
-        let body = http::fetch(&client, &url).await.with_context(|| format!("search page at {start}"))?;
+        let body = fetch_patiently(&client, &url).await.with_context(|| format!("search page at {start}"))?;
         let page = serde_json::from_str::<Envelope<Search>>(&body).context("parsing search page")?.data;
         if start == 0 {
             println!("nvidia: {} jobs on the board; keeping countries {:?}", page.count, cfg.countries);
@@ -104,7 +107,7 @@ pub async fn scrape(cfg: &Config, pool: &PgPool) -> Result<usize> {
                 async move {
                     tokio::time::sleep(delay).await;
                     let url = format!("{API}/position_details?position_id={}&domain=nvidia.com&hl=en", p.id);
-                    let body = http::fetch(client, &url).await.with_context(|| format!("job {}", p.id))?;
+                    let body = fetch_patiently(client, &url).await.with_context(|| format!("job {}", p.id))?;
                     let details = serde_json::from_str::<Envelope<Details>>(&body)
                         .with_context(|| format!("parsing job {}", p.id))?
                         .data;
@@ -133,6 +136,22 @@ pub async fn scrape(cfg: &Config, pool: &PgPool) -> Result<usize> {
         tokio::time::sleep(delay).await;
     }
     Ok(saved)
+}
+
+/// `http::fetch`, but riding out the site's rate limit instead of giving up.
+async fn fetch_patiently(client: &reqwest::Client, url: &str) -> Result<String> {
+    let mut tries = 1;
+    loop {
+        match http::fetch(client, url).await {
+            Ok(body) => return Ok(body),
+            Err(e) if tries < BLOCKED_TRIES && (e.to_string().contains("403") || e.to_string().contains("429")) => {
+                eprintln!("nvidia: rate-limited ({e}); waiting {}s", BLOCKED_WAIT.as_secs());
+                tokio::time::sleep(BLOCKED_WAIT).await;
+                tries += 1;
+            }
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 fn in_countries(p: &Position, countries: &[String]) -> bool {
