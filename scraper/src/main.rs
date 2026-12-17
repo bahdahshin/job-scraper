@@ -5,6 +5,7 @@ mod sources {
     pub mod apple;
     pub mod google;
     mod http;
+    pub mod nvidia;
     pub mod openai;
 }
 
@@ -37,7 +38,7 @@ pub struct Config {
     apple_locations: Vec<String>,
     /// ISO country codes to keep from Google's worldwide list; empty = all.
     google_countries: Vec<String>,
-    /// ISO country codes to keep from Anthropic's and OpenAI's boards; empty = all.
+    /// ISO country codes to keep from Anthropic's, OpenAI's and NVIDIA's boards; empty = all.
     countries: Vec<String>,
     /// 0 = run once and exit.
     interval: Duration,
@@ -91,6 +92,7 @@ async fn main() -> Result<()> {
                 "google" => sources::google::scrape(&cfg, &pool).await,
                 "anthropic" => sources::anthropic::scrape(&cfg, &pool).await,
                 "openai" => sources::openai::scrape(&cfg, &pool).await,
+                "nvidia" => sources::nvidia::scrape(&cfg, &pool).await,
                 other => bail!("unknown source {other:?}"),
             };
             match saved {

@@ -80,6 +80,25 @@ async fn openai_and_anthropic_count_only_dollar_pay(app: Application) {
 }
 
 #[laravel::test]
+async fn nvidia_counts_salaries_but_not_intern_hourly_rates(app: Application) {
+    seed_jobs().await;
+    db::query!(
+        "INSERT INTO jobs VALUES
+             ('nvidia', 8, 187500, 442000, '187,500 USD – 364,000 USD for Level 4; and 232,500 USD – 442,000 USD for Level 5.', 'USD'),
+             ('nvidia', 8, 20, 71, 'The expected hourly rate for this position is 20 USD – 71 USD. (/hr)', 'USD');"
+    )
+    .unprepared()
+    .await
+    .unwrap();
+
+    app.get("/api/experience-pay?company=nvidia&min_jobs=1")
+        .await
+        .assert_exact_json(json!([
+            { "years": 8, "jobs": 1, "median_min": 187500.0, "median_max": 442000.0 },
+        ]));
+}
+
+#[laravel::test]
 async fn the_dashboard_renders_the_chart_data(app: Application) {
     seed_jobs().await;
 

@@ -8,6 +8,7 @@ pub enum Company {
     Anthropic,
     Apple,
     Google,
+    Nvidia,
     Openai,
 }
 
@@ -17,6 +18,7 @@ impl Company {
             Company::Anthropic => "anthropic",
             Company::Apple => "apple",
             Company::Google => "google",
+            Company::Nvidia => "nvidia",
             Company::Openai => "openai",
         }
     }

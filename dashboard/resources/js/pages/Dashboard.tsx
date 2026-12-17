@@ -1,7 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
-type Company = 'anthropic' | 'apple' | 'google' | 'openai';
+type Company = 'anthropic' | 'apple' | 'google' | 'nvidia' | 'openai';
 
 interface Point {
     years: number;
@@ -21,6 +21,7 @@ const companies: { value: Company | null; label: string }[] = [
     { value: 'anthropic', label: 'Anthropic' },
     { value: 'apple', label: 'Apple' },
     { value: 'google', label: 'Google' },
+    { value: 'nvidia', label: 'NVIDIA' },
     { value: 'openai', label: 'OpenAI' },
 ];
 
