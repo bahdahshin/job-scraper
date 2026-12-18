@@ -13,6 +13,11 @@ A Rust scraper that collects job posts and stores them in Postgres (hosted on Su
 | `microsoft` | Microsoft careers, US postings | the site's sitemap for job ids, then the Eightfold `position_details` API once per job (its search API answers 429 to scripts) |
 | `netflix` | Netflix careers, US postings | the site's Eightfold `/api/apply/v2/jobs` list (10 a page), then one request per job, one at a time because it rate-limits |
 
+| `xai` | xAI roles, all US | SpaceX's public Greenhouse board (xAI is part of SpaceX; x.ai/careers links there), keeping jobs whose program is `SpaceXSI`. Years from "Basic qualifications", pay from "Compensation and benefits" |
+| `cohere`, `mistral`, `thinking_machines`, `reflection` | Cohere, Mistral AI, Thinking Machines Lab and Reflection AI, US postings | Ashby's public job posting API, like `openai`. Pay from Ashby's structured numbers (Cohere), else the salary line in the description (Thinking Machines). Mistral and Reflection AI publish no US pay, so they're stored but not charted |
+
+On the dashboard, Amazon, Apple, Google, Microsoft, Netflix and NVIDIA sit under **Big Tech**; Anthropic, Cohere, Mistral AI, OpenAI, Reflection AI, Thinking Machines and xAI under **AI Labs**. Google DeepMind posts on Google's careers site, so its roles are counted under Google. Safe Superintelligence's Ashby board has no open roles.
+
 Meta and Tesla aren't scraped. Meta's job pages carry no pay; it loads later through Meta's internal GraphQL API. Tesla's site refuses automated requests, robots.txt included.
 
 Put the database connection string in `.env` (git-ignored); percent-encode special characters in the password. For Supabase, use the **session pooler** (IPv4, port 5432) from the project's Connect dialog:
@@ -76,7 +81,7 @@ DASHBOARD_URL=http://<public-ip>
 
 In production the app only answers requests for the host in `DASHBOARD_URL` (it becomes `APP_URL`; default `http://localhost:8000`), so other addresses get a `400`. Keep it on `localhost` and use an SSH tunnel (`ssh -L 8000:localhost:8000 <user>@<server>`) if it shouldn't be public. The dashboard has no login and serves plain HTTP.
 
-The chart data is also available as JSON at `/api/experience-pay?company=apple|google|anthropic|openai|nvidia|amazon|microsoft|netflix&min_jobs=N`.
+The chart data is also available as JSON at `/api/experience-pay?company=<name>&min_jobs=N` (any `company` value in the table), or `?category=big_tech|ai_labs` for a group.
 
 `.env` needs `DASHBOARD_APP_KEY=base64:<32 random bytes>` alongside `DATABASE_URL`.
 
@@ -91,14 +96,14 @@ cd dashboard && DATABASE_URL=postgres://postgres:test@127.0.0.1:55432/postgres c
 
 | variable | default | meaning |
 |---|---|---|
-| `SOURCES` | `apple,google,anthropic,openai,nvidia,amazon,microsoft,netflix` | sources to run, in order |
+| `SOURCES` | `apple,google,anthropic,openai,nvidia,amazon,microsoft,netflix,xai,cohere,mistral,thinking_machines,reflection` | sources to run, in order |
 | `MAX_PAGES` | `0` (all) | per source, in pages of 20 jobs |
 | `CONCURRENCY` | `4` | parallel requests |
 | `REQUEST_DELAY_MS` | `250` | pause before each job request |
 | `SCRAPE_INTERVAL_HOURS` | `0` (run once) | rescrape on a loop inside the container |
 | `APPLE_LOCATIONS` | `postLocation-USA` | Apple location filter |
 | `GOOGLE_COUNTRIES` | `US` | ISO country codes to keep from Google (empty = all) |
-| `COUNTRIES` | `US` | ISO country codes to keep from Anthropic, OpenAI, NVIDIA, Microsoft and Netflix (empty = all); a job is kept if any of its locations is in one. Amazon scrapes only the US and is skipped when `US` isn't listed |
+| `COUNTRIES` | `US` | ISO country codes to keep from the other sources (empty = all); a job is kept if any of its locations is in one. Amazon and xAI list only US roles here and are skipped when `US` isn't listed |
 | `DATABASE_URL` | (required, from `.env`) | Postgres connection string |
 | `DASHBOARD_APP_KEY` | (required for the dashboard) | Laravel app key |
 | `DASHBOARD_HOST` / `DASHBOARD_PORT` | `127.0.0.1` / `8000` | where the dashboard listens |

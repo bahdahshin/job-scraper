@@ -230,3 +230,31 @@ async fn big_tech_charts_its_companies_together(app: Application) {
         .equals("category", "big_tech")
         .equals("months", json!([{ "month": "2026-12", "jobs": 5 }]));
 }
+
+#[laravel::test]
+async fn ai_labs_charts_its_companies_together(app: Application) {
+    seed_jobs().await;
+    db::query!(
+        "INSERT INTO jobs VALUES
+             ('anthropic', 3, 300000, 400000, 'Annual Salary: $300,000—$400,000 USD', 'USD'),
+             ('xai', 3, 180000, 330000, '$180,000 - $330,000 USD', 'USD'),
+             ('thinking_machines', 3, 400000, 500000, 'the expected annual salary range for this position is $400,000 - $500,000 USD.', 'USD'),
+             ('xai', 3, 35, 45, 'US-based candidates: $35/hour - $45/hour (/hr)', 'USD');"
+    )
+    .unprepared()
+    .await
+    .unwrap();
+
+    // Anthropic, xAI and Thinking Machines; not Apple or Google from the seed,
+    // OpenAI's pound salary or xAI's hourly tutors.
+    app.get("/api/experience-pay?category=ai_labs&min_jobs=1")
+        .await
+        .assert_exact_json(json!([
+            { "years": 3, "jobs": 3, "median_min": 300000.0, "median_max": 400000.0 },
+        ]));
+
+    app.get("/api/experience-pay?company=thinking_machines&min_jobs=1")
+        .await
+        .assert_json_count(1)
+        .assert_json_path("0.median_max", 500000.0);
+}

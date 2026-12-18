@@ -2,8 +2,21 @@ import { Head, Link } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
-type Company = 'amazon' | 'anthropic' | 'apple' | 'google' | 'microsoft' | 'netflix' | 'nvidia' | 'openai';
-type Category = 'big_tech';
+type Company =
+    | 'amazon'
+    | 'anthropic'
+    | 'apple'
+    | 'cohere'
+    | 'google'
+    | 'microsoft'
+    | 'mistral'
+    | 'netflix'
+    | 'nvidia'
+    | 'openai'
+    | 'reflection'
+    | 'thinking_machines'
+    | 'xai';
+type Category = 'big_tech' | 'ai_labs';
 
 interface Point {
     years: number;
@@ -28,18 +41,41 @@ interface Props extends Filters {
     months: PostingMonth[];
 }
 
-const bigTech: { value: Company; label: string }[] = [
-    { value: 'amazon', label: 'Amazon' },
-    { value: 'apple', label: 'Apple' },
-    { value: 'google', label: 'Google' },
-    { value: 'microsoft', label: 'Microsoft' },
-    { value: 'netflix', label: 'Netflix' },
-    { value: 'nvidia', label: 'NVIDIA' },
-];
+interface CategoryOption {
+    value: Category;
+    label: string;
+    everyone: string;
+    companies: { value: Company; label: string }[];
+}
 
-const otherCompanies: { value: Company; label: string }[] = [
-    { value: 'anthropic', label: 'Anthropic' },
-    { value: 'openai', label: 'OpenAI' },
+const categories: CategoryOption[] = [
+    {
+        value: 'big_tech',
+        label: 'Big Tech',
+        everyone: 'All big tech',
+        companies: [
+            { value: 'amazon', label: 'Amazon' },
+            { value: 'apple', label: 'Apple' },
+            { value: 'google', label: 'Google' },
+            { value: 'microsoft', label: 'Microsoft' },
+            { value: 'netflix', label: 'Netflix' },
+            { value: 'nvidia', label: 'NVIDIA' },
+        ],
+    },
+    {
+        value: 'ai_labs',
+        label: 'AI Labs',
+        everyone: 'All AI labs',
+        companies: [
+            { value: 'anthropic', label: 'Anthropic' },
+            { value: 'cohere', label: 'Cohere' },
+            { value: 'mistral', label: 'Mistral AI' },
+            { value: 'openai', label: 'OpenAI' },
+            { value: 'reflection', label: 'Reflection AI' },
+            { value: 'thinking_machines', label: 'Thinking Machines' },
+            { value: 'xai', label: 'xAI' },
+        ],
+    },
 ];
 
 const pill = (active: boolean) =>
@@ -97,17 +133,8 @@ export default function Dashboard({ points, months, company, category, month }: 
                             >
                                 All
                             </Link>
-                            <BigTechMenu filters={filters} />
-                            {otherCompanies.map((option) => (
-                                <Link
-                                    key={option.value}
-                                    href="/"
-                                    data={query({ ...filters, company: option.value, category: null })}
-                                    preserveScroll
-                                    className={pill(option.value === company)}
-                                >
-                                    {option.label}
-                                </Link>
+                            {categories.map((option) => (
+                                <CategoryMenu key={option.value} category={option} filters={filters} />
                             ))}
                         </nav>
                     </div>
@@ -184,11 +211,11 @@ export default function Dashboard({ points, months, company, category, month }: 
     );
 }
 
-function BigTechMenu({ filters }: { filters: Filters }) {
+function CategoryMenu({ category, filters }: { category: CategoryOption; filters: Filters }) {
     const [open, setOpen] = useState(false);
     const menu = useRef<HTMLDivElement>(null);
-    const selected = bigTech.find((option) => option.value === filters.company);
-    const active = selected !== undefined || (filters.company === null && filters.category === 'big_tech');
+    const selected = category.companies.find((option) => option.value === filters.company);
+    const active = selected !== undefined || (filters.company === null && filters.category === category.value);
 
     useEffect(() => {
         if (!open) {
@@ -220,7 +247,7 @@ function BigTechMenu({ filters }: { filters: Filters }) {
                 onClick={() => setOpen(!open)}
                 className={`${pill(active)} flex items-center gap-1`}
             >
-                {selected ? `Big Tech: ${selected.label}` : 'Big Tech'}
+                {selected ? `${category.label}: ${selected.label}` : category.label}
                 <span aria-hidden className={`text-xs transition-transform ${open ? 'rotate-180' : ''}`}>
                     ▾
                 </span>
@@ -233,18 +260,18 @@ function BigTechMenu({ filters }: { filters: Filters }) {
                     <Link
                         {...choose}
                         role="menuitem"
-                        data={query({ ...filters, company: null, category: 'big_tech' })}
+                        data={query({ ...filters, company: null, category: category.value })}
                         className={item(active && !selected)}
                     >
-                        All big tech
+                        {category.everyone}
                     </Link>
                     <div className="my-1 border-t border-black/10 dark:border-white/10" />
-                    {bigTech.map((option) => (
+                    {category.companies.map((option) => (
                         <Link
                             {...choose}
                             key={option.value}
                             role="menuitem"
-                            data={query({ ...filters, company: option.value, category: 'big_tech' })}
+                            data={query({ ...filters, company: option.value, category: category.value })}
                             className={item(option.value === filters.company)}
                         >
                             {option.label}
