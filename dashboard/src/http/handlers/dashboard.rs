@@ -11,6 +11,7 @@ pub async fn show(Query(filters): Query<ExperiencePayFilters>) -> laravel::Resul
         props! {
             points,
             company => filters.company,
+            category => filters.category,
             minJobs => filters.min_jobs,
         },
     ))

@@ -145,3 +145,35 @@ async fn amazon_microsoft_and_netflix_can_be_charted(app: Application) {
             .assert_json_count(1);
     }
 }
+
+#[laravel::test]
+async fn big_tech_charts_its_companies_together(app: Application) {
+    seed_jobs().await;
+    db::query!(
+        "INSERT INTO jobs VALUES
+             ('microsoft', 3, 160000, 260000, 'USD $160,000 - $260,000 per year.', 'USD'),
+             ('anthropic', 3, 300000, 400000, 'Annual Salary: $300,000—$400,000 USD', 'USD');"
+    )
+    .unprepared()
+    .await
+    .unwrap();
+
+    // Apple and Google from the seed, plus Microsoft; not Anthropic.
+    app.get("/api/experience-pay?category=big_tech&min_jobs=1")
+        .await
+        .assert_exact_json(json!([
+            { "years": 3, "jobs": 4, "median_min": 130000.0, "median_max": 230000.0 },
+            { "years": 5, "jobs": 1, "median_min": 150000.0, "median_max": 250000.0 },
+        ]));
+
+    // A company narrows the group.
+    app.get("/api/experience-pay?category=big_tech&company=microsoft&min_jobs=1")
+        .await
+        .assert_json_count(1)
+        .assert_json_path("0.median_max", 260000.0);
+
+    app.get("/?category=big_tech")
+        .await
+        .assert_inertia()
+        .equals("category", "big_tech");
+}
