@@ -4,6 +4,10 @@ use anyhow::{anyhow, Result};
 use reqwest::{Client, StatusCode};
 use std::time::Duration;
 
+/// When a site still blocks us (403/429), wait this long and try again, this many times.
+const BLOCKED_WAIT: Duration = Duration::from_secs(180);
+const BLOCKED_TRIES: u32 = 10;
+
 pub fn client() -> Result<Client> {
     Ok(Client::builder()
         .timeout(Duration::from_secs(30))
@@ -27,3 +31,20 @@ pub async fn fetch(client: &Client, url: &str) -> Result<String> {
     }
     Err(last_err)
 }
+
+/// `fetch`, but riding out a site's rate limit instead of giving up.
+pub async fn fetch_patiently(client: &Client, url: &str, source: &str) -> Result<String> {
+    let mut tries = 1;
+    loop {
+        match fetch(client, url).await {
+            Ok(body) => return Ok(body),
+            Err(e) if tries < BLOCKED_TRIES && (e.to_string().contains("403") || e.to_string().contains("429")) => {
+                eprintln!("{source}: rate-limited ({e}); waiting {}s", BLOCKED_WAIT.as_secs());
+                tokio::time::sleep(BLOCKED_WAIT).await;
+                tries += 1;
+            }
+            Err(e) => return Err(e),
+        }
+    }
+}
+

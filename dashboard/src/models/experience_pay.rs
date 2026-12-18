@@ -5,9 +5,12 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum Company {
+    Amazon,
     Anthropic,
     Apple,
     Google,
+    Microsoft,
+    Netflix,
     Nvidia,
     Openai,
 }
@@ -15,9 +18,12 @@ pub enum Company {
 impl Company {
     fn as_str(self) -> &'static str {
         match self {
+            Company::Amazon => "amazon",
             Company::Anthropic => "anthropic",
             Company::Apple => "apple",
             Company::Google => "google",
+            Company::Microsoft => "microsoft",
+            Company::Netflix => "netflix",
             Company::Nvidia => "nvidia",
             Company::Openai => "openai",
         }
@@ -44,8 +50,9 @@ pub struct ExperiencePay {
 }
 
 impl ExperiencePay {
-    /// Groups the scraped `jobs` table by years of experience. Hourly rates are
-    /// excluded so they don't read as $30 salaries, and only US dollar pay counts.
+    /// Groups the scraped `jobs` table by years of experience. Hourly and monthly
+    /// (intern) rates are excluded so they don't read as $30 or $8,000 salaries,
+    /// and only US dollar pay counts.
     pub async fn by_years(filters: &ExperiencePayFilters) -> laravel::Result<Vec<Self>> {
         let company = filters.company.map(Company::as_str);
         let min_jobs = filters.min_jobs;
@@ -60,6 +67,7 @@ impl ExperiencePay {
                AND compensation_min IS NOT NULL
                AND compensation_max >= 10000
                AND coalesce(compensation_text, '') NOT ILIKE '%/hr%'
+               AND coalesce(compensation_text, '') NOT ILIKE '%(/mo)%'
                AND coalesce(compensation_currency, 'USD') = 'USD'
                AND ({company}::text IS NULL OR company = {company}::text)
              GROUP BY years_experience

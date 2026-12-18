@@ -104,6 +104,31 @@ pub fn decode_entities(text: &str) -> String {
         .into_owned()
 }
 
+/// HTML to plain text, one paragraph or list item per line.
+pub fn html_lines(html: &str) -> String {
+    let html = ["<p", "<div", "<li", "<ul"]
+        .iter()
+        .fold(html.to_string(), |h, tag| h.replace(tag, &format!("\n{tag}")));
+    // Non-breaking spaces (raw or &nbsp;) would hide headings from `requirements`.
+    let plain = decode_entities(&strip_html(&html)).replace('\u{a0}', " ");
+    plain.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")
+}
+
+/// Unix seconds to "YYYY-MM-DDTHH:MM:SSZ" (days-to-civil, Howard Hinnant's method).
+pub fn rfc3339(ts: i64) -> String {
+    let (days, secs) = (ts.div_euclid(86_400), ts.rem_euclid(86_400));
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z", secs / 3600, secs % 3600 / 60, secs % 60)
+}
+
 fn sentence_around(text: &str, pos: usize) -> String {
     let start = text[..pos]
         .rfind(|c| c == '.' || c == '\n')

@@ -110,3 +110,38 @@ async fn the_dashboard_renders_the_chart_data(app: Application) {
         .equals("minJobs", 5)
         .has("points");
 }
+
+#[laravel::test]
+async fn amazon_microsoft_and_netflix_can_be_charted(app: Application) {
+    seed_jobs().await;
+    db::query!(
+        "INSERT INTO jobs VALUES
+             ('amazon', 3, 143700, 213800, 'USA, WA, Seattle - 143,700.00 - 194,400.00 USD annually', 'USD'),
+             ('amazon', 2, 22, 31, 'USA, TX, Austin - 22.00 - 31.00 USD hourly (/hr)', 'USD'),
+             ('microsoft', 4, 119800, 234700, 'The typical base pay range for this role across the U.S. is USD $119,800 - $234,700 per year.', 'USD'),
+             ('microsoft', 4, 6810, 13480, 'The base pay range for this internship is USD $6,810 - $13,480 per month. (/mo)', 'USD'),
+             ('netflix', 3, 500000, 860000, 'The range for this role is $500,000.00 - $860,000.00.', 'USD');"
+    )
+    .unprepared()
+    .await
+    .unwrap();
+
+    app.get("/api/experience-pay?company=amazon&min_jobs=1")
+        .await
+        .assert_exact_json(json!([
+            { "years": 3, "jobs": 1, "median_min": 143700.0, "median_max": 213800.0 },
+        ]));
+
+    // The monthly intern pay is left out.
+    app.get("/api/experience-pay?company=microsoft&min_jobs=1")
+        .await
+        .assert_exact_json(json!([
+            { "years": 4, "jobs": 1, "median_min": 119800.0, "median_max": 234700.0 },
+        ]));
+
+    for company in ["microsoft", "netflix"] {
+        app.get(format!("/api/experience-pay?company={company}&min_jobs=1"))
+            .await
+            .assert_json_count(1);
+    }
+}

@@ -1,7 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
-type Company = 'anthropic' | 'apple' | 'google' | 'nvidia' | 'openai';
+type Company = 'amazon' | 'anthropic' | 'apple' | 'google' | 'microsoft' | 'netflix' | 'nvidia' | 'openai';
 
 interface Point {
     years: number;
@@ -18,9 +18,12 @@ interface Props {
 
 const companies: { value: Company | null; label: string }[] = [
     { value: null, label: 'All' },
+    { value: 'amazon', label: 'Amazon' },
     { value: 'anthropic', label: 'Anthropic' },
     { value: 'apple', label: 'Apple' },
     { value: 'google', label: 'Google' },
+    { value: 'microsoft', label: 'Microsoft' },
+    { value: 'netflix', label: 'Netflix' },
     { value: 'nvidia', label: 'NVIDIA' },
     { value: 'openai', label: 'OpenAI' },
 ];
@@ -52,7 +55,7 @@ export default function Dashboard({ points, company, minJobs }: Props) {
                     </header>
 
                     <div className="flex flex-wrap items-center gap-4 text-sm">
-                        <nav className="flex gap-1 rounded-lg bg-black/5 p-1 dark:bg-white/10">
+                        <nav className="flex flex-wrap gap-1 rounded-lg bg-black/5 p-1 dark:bg-white/10">
                             {companies.map((option) => (
                                 <Link
                                     key={option.label}
