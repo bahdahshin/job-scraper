@@ -8,11 +8,16 @@ pub enum Company {
     Amazon,
     Anthropic,
     Apple,
+    Cohere,
     Google,
     Microsoft,
+    Mistral,
     Netflix,
     Nvidia,
     Openai,
+    Reflection,
+    ThinkingMachines,
+    Xai,
 }
 
 impl Company {
@@ -21,11 +26,16 @@ impl Company {
             Company::Amazon => "amazon",
             Company::Anthropic => "anthropic",
             Company::Apple => "apple",
+            Company::Cohere => "cohere",
             Company::Google => "google",
             Company::Microsoft => "microsoft",
+            Company::Mistral => "mistral",
             Company::Netflix => "netflix",
             Company::Nvidia => "nvidia",
             Company::Openai => "openai",
+            Company::Reflection => "reflection",
+            Company::ThinkingMachines => "thinking_machines",
+            Company::Xai => "xai",
         }
     }
 }
@@ -35,6 +45,7 @@ impl Company {
 #[serde(rename_all = "snake_case")]
 pub enum Category {
     BigTech,
+    AiLabs,
 }
 
 impl Category {
@@ -47,6 +58,15 @@ impl Category {
                 Company::Microsoft,
                 Company::Netflix,
                 Company::Nvidia,
+            ],
+            Category::AiLabs => &[
+                Company::Anthropic,
+                Company::Cohere,
+                Company::Mistral,
+                Company::Openai,
+                Company::Reflection,
+                Company::ThinkingMachines,
+                Company::Xai,
             ],
         }
     }

@@ -3,13 +3,14 @@ mod extract;
 mod sources {
     pub mod amazon;
     pub mod anthropic;
+    pub mod ashby;
     pub mod apple;
     pub mod google;
     mod http;
     pub mod microsoft;
     pub mod netflix;
     pub mod nvidia;
-    pub mod openai;
+    pub mod xai;
 }
 
 use anyhow::{bail, Context, Result};
@@ -94,12 +95,15 @@ async fn main() -> Result<()> {
                 "apple" => sources::apple::scrape(&cfg, &pool).await,
                 "google" => sources::google::scrape(&cfg, &pool).await,
                 "anthropic" => sources::anthropic::scrape(&cfg, &pool).await,
-                "openai" => sources::openai::scrape(&cfg, &pool).await,
                 "nvidia" => sources::nvidia::scrape(&cfg, &pool).await,
                 "amazon" => sources::amazon::scrape(&cfg, &pool).await,
                 "microsoft" => sources::microsoft::scrape(&cfg, &pool).await,
                 "netflix" => sources::netflix::scrape(&cfg, &pool).await,
-                other => bail!("unknown source {other:?}"),
+                "xai" => sources::xai::scrape(&cfg, &pool).await,
+                other => match sources::ashby::board(other) {
+                    Some(board) => sources::ashby::scrape(&cfg, &pool, board).await,
+                    None => bail!("unknown source {other:?}"),
+                },
             };
             match saved {
                 Ok(n) => println!("{source}: saved {n} jobs"),
