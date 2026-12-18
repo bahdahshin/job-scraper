@@ -10,7 +10,7 @@ services:
       # DATABASE_URL=postgresql://postgres.<project>:<password>@aws-1-<region>.pooler.supabase.com:5432/postgres?sslmode=require
       DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env}
       # Comma-separated; each runs in turn.
-      SOURCES: ${SOURCES:-apple,google,anthropic,openai,nvidia}
+      SOURCES: ${SOURCES:-apple,google,anthropic,openai,nvidia,amazon,microsoft,netflix}
       # 0 = all pages (Apple US has ~240 pages of 20). Set e.g. 2 for a quick test.
       MAX_PAGES: ${MAX_PAGES:-0}
       CONCURRENCY: ${CONCURRENCY:-4}

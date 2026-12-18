@@ -9,6 +9,11 @@ A Rust scraper that collects job posts and stores them in Postgres (hosted on Su
 | `anthropic` | Anthropic careers, US postings (~555 of ~720) | Greenhouse's public job board API (one request for every job) |
 | `openai` | OpenAI careers, US postings (~680 of ~900) | Ashby's public job posting API (one request for every job, pay as structured numbers) |
 | `nvidia` | NVIDIA careers, US postings (~1,480 of ~2,660) | jobs.nvidia.com's public Eightfold search API (10 jobs a page, then one request per job). NVIDIA's Workday board sits behind a Cloudflare bot challenge, so it isn't used |
+| `amazon` | amazon.jobs, US postings only | the site's search JSON, which carries qualifications and pay, 100 jobs a page. The search stops at 10,000 results, so it runs once per state |
+| `microsoft` | Microsoft careers, US postings | the site's sitemap for job ids, then the Eightfold `position_details` API once per job (its search API answers 429 to scripts) |
+| `netflix` | Netflix careers, US postings | the site's Eightfold `/api/apply/v2/jobs` list (10 a page), then one request per job, one at a time because it rate-limits |
+
+Meta and Tesla aren't scraped. Meta's job pages carry no pay; it loads later through Meta's internal GraphQL API. Tesla's site refuses automated requests, robots.txt included.
 
 Put the database connection string in `.env` (git-ignored); percent-encode special characters in the password. For Supabase, use the **session pooler** (IPv4, port 5432) from the project's Connect dialog:
 
@@ -34,28 +39,28 @@ Row-level security is enabled on `jobs` with no policies, so Supabase's public w
 
 ## Table `jobs`
 
-| column | Apple | Google | Anthropic | OpenAI | NVIDIA |
-|---|---|---|---|---|---|
-| `company` | `apple` | `google` | `anthropic` | `openai` | `nvidia` |
-| `title` | `postingTitle` | job title | job title | job title | job title |
-| `summary` | `jobSummary` | "About the job", without the pay line | the role description, without the "About Anthropic" intro and pay section | the description, without the closing "About OpenAI" section | the description, up to the pay and company boilerplate |
-| `years_experience` | highest "N years" in minimum qualifications (falls back to preferred, then description) | highest "N years" in minimum qualifications (falls back to all qualifications) | highest "N years" in the role description | same | highest "N years" under "What we need to see" (falls back to the description) |
-| `compensation_min` / `_max` | base pay range from "Pay & Benefits" | US base salary range from the pay line | "Annual Salary" range (on-target earnings for sales roles) | the salary component of the published pay | lowest and highest figure across every level listed (e.g. Level 4 and Level 5) |
-| `compensation_currency` | `USD` | `USD` | `USD` | as published (US roles are `USD`) | as published |
-| `compensation_text` | the sentence the range came from | same | same | the pay summary, e.g. `$207K – $285K • Offers Equity` | the pay line, e.g. `187,500 USD – 364,000 USD for Level 4; and …` |
-| `location` | first location | all locations, `; `-separated | the posting's location text | primary location | all locations, `; `-separated |
-| `url`, `posted_at` | job page, posting date | job page, posting date | job page, first published | job page, published | job page, posting date |
-| `first_seen_at`, `scraped_at` | first and latest time the job was scraped | same | same | same | same |
+| column | Apple | Google | Anthropic | OpenAI | NVIDIA | Amazon | Microsoft | Netflix |
+|---|---|---|---|---|---|---|---|---|
+| `company` | `apple` | `google` | `anthropic` | `openai` | `nvidia` | `amazon` | `microsoft` | `netflix` |
+| `title` | `postingTitle` | job title | job title | job title | job title | job title | job title | job title |
+| `summary` | `jobSummary` | "About the job", without the pay line | the role description, without the "About Anthropic" intro and pay section | the description, without the closing "About OpenAI" section | the description, up to the pay and company boilerplate | the description | the description, up to the pay line | the description, up to the inclusion statement |
+| `years_experience` | highest "N years" in minimum qualifications (falls back to preferred, then description) | highest "N years" in minimum qualifications (falls back to all qualifications) | highest "N years" in the role description | same | highest "N years" under "What we need to see" (falls back to the description) | highest "N years" in basic qualifications | highest "N years" in minimum qualifications (years for a bachelor's degree) | highest "N years" before the nice-to-haves and pay paragraph |
+| `compensation_min` / `_max` | base pay range from "Pay & Benefits" | US base salary range from the pay line | "Annual Salary" range (on-target earnings for sales roles) | the salary component of the published pay | lowest and highest figure across every level listed (e.g. Level 4 and Level 5) | lowest and highest figure across every location listed | the typical US base pay range (not the Bay Area / New York one) | the role's salary range (Netflix pays no bonus) |
+| `compensation_currency` | `USD` | `USD` | `USD` | as published (US roles are `USD`) | as published | as published | `USD` | `USD` |
+| `compensation_text` | the sentence the range came from | same | same | the pay summary, e.g. `$207K – $285K • Offers Equity` | the pay line, e.g. `187,500 USD – 364,000 USD for Level 4; and …` | every location's pay line, `; `-separated | the pay line | the pay sentence |
+| `location` | first location | all locations, `; `-separated | the posting's location text | primary location | all locations, `; `-separated | primary location | all locations, `; `-separated | all locations, `; `-separated |
+| `url`, `posted_at` | job page, posting date | job page, posting date | job page, first published | job page, published | job page, posting date | job page, posting date | job page, posting date | job page, creation date |
+| `first_seen_at`, `scraped_at` | first and latest time the job was scraped | same | same | same | same | same | same | same |
 
 Rows are upserted on `(company, external_id)`, so rerunning refreshes existing jobs instead of duplicating them. Jobs that disappear from a site stay in the table with an old `scraped_at`.
 
-Compensation is stored as published: a few postings (mostly Apple hourly roles and NVIDIA internships, plus a handful at OpenAI) give `$/hr` figures, which you can spot by `/hr` in `compensation_text`. Postings without a pay range or a stated number of years have `NULL` there.
+Compensation is stored as published: a few postings (mostly Apple and Amazon hourly roles and NVIDIA internships, plus a handful at OpenAI and Microsoft) give `$/hr` figures, which you can spot by `/hr` in `compensation_text`. Microsoft internships pay by the month; those end in `(/mo)`. Postings without a pay range or a stated number of years have `NULL` there.
 
 ## Dashboard
 
 The dashboard is deployed on Vercel at https://job-search-orange.vercel.app (Container preset, Root Directory `dashboard`, built from `dashboard/Dockerfile.vercel`; needs `DATABASE_URL`, `APP_KEY` and `APP_URL`; `APP_URL` must match the site address exactly, so update it and redeploy after a rename or domain change, or every page returns 400). The compose service below is optional and sits behind the `dashboard` profile, so `docker compose up` doesn't start it.
 
-`dashboard/` is a [Laravel Rust](https://laravel.com/rust) (beta, `laravel-rust` 0.3) app that charts required years of experience against the median advertised minimum and maximum base pay, for all companies or one. Hourly roles are excluded, and years backed by fewer than 5 postings are hidden unless you toggle them on.
+`dashboard/` is a [Laravel Rust](https://laravel.com/rust) (beta, `laravel-rust` 0.3) app that charts required years of experience against the median advertised minimum and maximum base pay, for all companies or one. Hourly and monthly-paid roles are excluded, and years backed by fewer than 5 postings are hidden unless you toggle them on.
 
 ```bash
 docker compose --profile dashboard up -d --build dashboard   # first build compiles for ~10–15 min
@@ -71,7 +76,7 @@ DASHBOARD_URL=http://<public-ip>
 
 In production the app only answers requests for the host in `DASHBOARD_URL` (it becomes `APP_URL`; default `http://localhost:8000`), so other addresses get a `400`. Keep it on `localhost` and use an SSH tunnel (`ssh -L 8000:localhost:8000 <user>@<server>`) if it shouldn't be public. The dashboard has no login and serves plain HTTP.
 
-The chart data is also available as JSON at `/api/experience-pay?company=apple|google|anthropic|openai|nvidia&min_jobs=N`.
+The chart data is also available as JSON at `/api/experience-pay?company=apple|google|anthropic|openai|nvidia|amazon|microsoft|netflix&min_jobs=N`.
 
 `.env` needs `DASHBOARD_APP_KEY=base64:<32 random bytes>` alongside `DATABASE_URL`.
 
@@ -86,14 +91,14 @@ cd dashboard && DATABASE_URL=postgres://postgres:test@127.0.0.1:55432/postgres c
 
 | variable | default | meaning |
 |---|---|---|
-| `SOURCES` | `apple,google,anthropic,openai,nvidia` | sources to run, in order |
+| `SOURCES` | `apple,google,anthropic,openai,nvidia,amazon,microsoft,netflix` | sources to run, in order |
 | `MAX_PAGES` | `0` (all) | per source, in pages of 20 jobs |
 | `CONCURRENCY` | `4` | parallel requests |
 | `REQUEST_DELAY_MS` | `250` | pause before each job request |
 | `SCRAPE_INTERVAL_HOURS` | `0` (run once) | rescrape on a loop inside the container |
 | `APPLE_LOCATIONS` | `postLocation-USA` | Apple location filter |
 | `GOOGLE_COUNTRIES` | `US` | ISO country codes to keep from Google (empty = all) |
-| `COUNTRIES` | `US` | ISO country codes to keep from Anthropic, OpenAI and NVIDIA (empty = all); a job is kept if any of its locations is in one |
+| `COUNTRIES` | `US` | ISO country codes to keep from Anthropic, OpenAI, NVIDIA, Microsoft and Netflix (empty = all); a job is kept if any of its locations is in one. Amazon scrapes only the US and is skipped when `US` isn't listed |
 | `DATABASE_URL` | (required, from `.env`) | Postgres connection string |
 | `DASHBOARD_APP_KEY` | (required for the dashboard) | Laravel app key |
 | `DASHBOARD_HOST` / `DASHBOARD_PORT` | `127.0.0.1` / `8000` | where the dashboard listens |

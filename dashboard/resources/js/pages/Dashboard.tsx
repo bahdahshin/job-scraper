@@ -1,8 +1,9 @@
 import { Head, Link } from '@inertiajs/react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
-type Company = 'anthropic' | 'apple' | 'google' | 'nvidia' | 'openai';
+type Company = 'amazon' | 'anthropic' | 'apple' | 'google' | 'microsoft' | 'netflix' | 'nvidia' | 'openai';
+type Category = 'big_tech';
 
 interface Point {
     years: number;
@@ -18,6 +19,7 @@ interface PostingMonth {
 
 interface Filters {
     company: Company | null;
+    category: Category | null;
     minJobs: number;
     month: string | null;
 }
@@ -27,14 +29,26 @@ interface Props extends Filters {
     months: PostingMonth[];
 }
 
-const companies: { value: Company | null; label: string }[] = [
-    { value: null, label: 'All' },
-    { value: 'anthropic', label: 'Anthropic' },
+const bigTech: { value: Company; label: string }[] = [
+    { value: 'amazon', label: 'Amazon' },
     { value: 'apple', label: 'Apple' },
     { value: 'google', label: 'Google' },
+    { value: 'microsoft', label: 'Microsoft' },
+    { value: 'netflix', label: 'Netflix' },
     { value: 'nvidia', label: 'NVIDIA' },
+];
+
+const otherCompanies: { value: Company; label: string }[] = [
+    { value: 'anthropic', label: 'Anthropic' },
     { value: 'openai', label: 'OpenAI' },
 ];
+
+const pill = (active: boolean) =>
+    `rounded-md px-3 py-1 ${
+        active
+            ? 'bg-white font-medium shadow-sm dark:bg-[#161615]'
+            : 'text-[#706f6c] hover:text-black dark:text-[#A1A09A] dark:hover:text-white'
+    }`;
 
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
 const usdShort = (value: number) => `$${Math.round(value / 1000)}k`;
@@ -45,16 +59,17 @@ const formatMonth = (month: string) => {
     return Number.isNaN(date.getTime()) ? month : monthLabel.format(date);
 };
 
-function query({ company, minJobs, month }: Filters) {
+function query({ company, category, minJobs, month }: Filters) {
     return {
         ...(company ? { company } : {}),
+        ...(category ? { category } : {}),
         ...(minJobs !== 5 ? { min_jobs: minJobs } : {}),
         ...(month ? { month } : {}),
     };
 }
 
-export default function Dashboard({ points, months, company, minJobs, month }: Props) {
-    const filters = { company, minJobs, month };
+export default function Dashboard({ points, months, company, category, minJobs, month }: Props) {
+    const filters = { company, category, minJobs, month };
     const totalJobs = points.reduce((sum, point) => sum + point.jobs, 0);
     const payCeiling = Math.ceil(Math.max(0, ...points.map((point) => point.median_max)) / 50000) * 50000;
     const payTicks = Array.from({ length: payCeiling / 50000 + 1 }, (_, i) => i * 50000);
@@ -70,23 +85,28 @@ export default function Dashboard({ points, months, company, minJobs, month }: P
                         <p className="text-sm text-[#706f6c] dark:text-[#A1A09A]">
                             Median advertised base pay range by required years of experience, from{' '}
                             {totalJobs.toLocaleString()} scraped US job postings
-                            {month ? ` dated ${formatMonth(month)}` : ''}. Hourly roles and non-dollar pay are excluded.
+                            {month ? ` dated ${formatMonth(month)}` : ''}. Hourly and monthly-paid roles and non-dollar pay are excluded.
                         </p>
                     </header>
 
                     <div className="flex flex-wrap items-center gap-4 text-sm">
-                        <nav className="flex gap-1 rounded-lg bg-black/5 p-1 dark:bg-white/10">
-                            {companies.map((option) => (
+                        <nav className="flex flex-wrap gap-1 rounded-lg bg-black/5 p-1 dark:bg-white/10">
+                            <Link
+                                href="/"
+                                data={query({ ...filters, company: null, category: null })}
+                                preserveScroll
+                                className={pill(company === null && category === null)}
+                            >
+                                All
+                            </Link>
+                            <BigTechMenu filters={filters} />
+                            {otherCompanies.map((option) => (
                                 <Link
-                                    key={option.label}
+                                    key={option.value}
                                     href="/"
-                                    data={query({ ...filters, company: option.value })}
+                                    data={query({ ...filters, company: option.value, category: null })}
                                     preserveScroll
-                                    className={`rounded-md px-3 py-1 ${
-                                        option.value === company
-                                            ? 'bg-white font-medium shadow-sm dark:bg-[#161615]'
-                                            : 'text-[#706f6c] hover:text-black dark:text-[#A1A09A] dark:hover:text-white'
-                                    }`}
+                                    className={pill(option.value === company)}
                                 >
                                     {option.label}
                                 </Link>
@@ -174,6 +194,78 @@ export default function Dashboard({ points, months, company, minJobs, month }: P
                 </main>
             </div>
         </>
+    );
+}
+
+function BigTechMenu({ filters }: { filters: Filters }) {
+    const [open, setOpen] = useState(false);
+    const menu = useRef<HTMLDivElement>(null);
+    const selected = bigTech.find((option) => option.value === filters.company);
+    const active = selected !== undefined || (filters.company === null && filters.category === 'big_tech');
+
+    useEffect(() => {
+        if (!open) {
+            return;
+        }
+        const close = (event: MouseEvent | KeyboardEvent) => {
+            if (event instanceof KeyboardEvent ? event.key === 'Escape' : !menu.current?.contains(event.target as Node)) {
+                setOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', close);
+        document.addEventListener('keydown', close);
+        return () => {
+            document.removeEventListener('mousedown', close);
+            document.removeEventListener('keydown', close);
+        };
+    }, [open]);
+
+    const item = (current: boolean) =>
+        `block px-3 py-1.5 whitespace-nowrap hover:bg-black/5 dark:hover:bg-white/10 ${current ? 'font-medium' : ''}`;
+    const choose = { href: '/', preserveScroll: true, onClick: () => setOpen(false) };
+
+    return (
+        <div ref={menu} className="relative">
+            <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+                className={`${pill(active)} flex items-center gap-1`}
+            >
+                {selected ? `Big Tech: ${selected.label}` : 'Big Tech'}
+                <span aria-hidden className={`text-xs transition-transform ${open ? 'rotate-180' : ''}`}>
+                    ▾
+                </span>
+            </button>
+            {open && (
+                <div
+                    role="menu"
+                    className="absolute left-0 z-10 mt-1 min-w-44 overflow-hidden rounded-md bg-white py-1 shadow-lg ring-1 ring-black/10 dark:bg-[#1f1f1d] dark:ring-white/10"
+                >
+                    <Link
+                        {...choose}
+                        role="menuitem"
+                        data={query({ ...filters, company: null, category: 'big_tech' })}
+                        className={item(active && !selected)}
+                    >
+                        All big tech
+                    </Link>
+                    <div className="my-1 border-t border-black/10 dark:border-white/10" />
+                    {bigTech.map((option) => (
+                        <Link
+                            {...choose}
+                            key={option.value}
+                            role="menuitem"
+                            data={query({ ...filters, company: option.value, category: 'big_tech' })}
+                            className={item(option.value === filters.company)}
+                        >
+                            {option.label}
+                        </Link>
+                    ))}
+                </div>
+            )}
+        </div>
     );
 }
 

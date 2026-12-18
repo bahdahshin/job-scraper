@@ -1,10 +1,13 @@
 mod db;
 mod extract;
 mod sources {
+    pub mod amazon;
     pub mod anthropic;
     pub mod apple;
     pub mod google;
     mod http;
+    pub mod microsoft;
+    pub mod netflix;
     pub mod nvidia;
     pub mod openai;
 }
@@ -38,7 +41,7 @@ pub struct Config {
     apple_locations: Vec<String>,
     /// ISO country codes to keep from Google's worldwide list; empty = all.
     google_countries: Vec<String>,
-    /// ISO country codes to keep from Anthropic's, OpenAI's and NVIDIA's boards; empty = all.
+    /// ISO country codes to keep from the other boards; empty = all. Amazon is US-only.
     countries: Vec<String>,
     /// 0 = run once and exit.
     interval: Duration,
@@ -93,6 +96,9 @@ async fn main() -> Result<()> {
                 "anthropic" => sources::anthropic::scrape(&cfg, &pool).await,
                 "openai" => sources::openai::scrape(&cfg, &pool).await,
                 "nvidia" => sources::nvidia::scrape(&cfg, &pool).await,
+                "amazon" => sources::amazon::scrape(&cfg, &pool).await,
+                "microsoft" => sources::microsoft::scrape(&cfg, &pool).await,
+                "netflix" => sources::netflix::scrape(&cfg, &pool).await,
                 other => bail!("unknown source {other:?}"),
             };
             match saved {
