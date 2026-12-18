@@ -3,7 +3,9 @@ use laravel::prelude::*;
 
 use crate::models::{ExperiencePay, ExperiencePayFilters, PostingMonth};
 
-pub async fn show(Query(filters): Query<ExperiencePayFilters>) -> laravel::Result<Page> {
+pub async fn show(Query(mut filters): Query<ExperiencePayFilters>) -> laravel::Result<Page> {
+    // The chart shows every year; its tooltip gives each point's posting count.
+    filters.min_jobs = 1;
     let points = ExperiencePay::by_years(&filters).await?;
     let months = PostingMonth::all(&filters).await?;
 
@@ -13,7 +15,6 @@ pub async fn show(Query(filters): Query<ExperiencePayFilters>) -> laravel::Resul
             points,
             company => filters.company,
             category => filters.category,
-            minJobs => filters.min_jobs,
             month => filters.month,
             months,
         },

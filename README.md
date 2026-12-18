@@ -60,7 +60,7 @@ Compensation is stored as published: a few postings (mostly Apple and Amazon hou
 
 The dashboard is deployed on Vercel at https://job-search-orange.vercel.app (Container preset, Root Directory `dashboard`, built from `dashboard/Dockerfile.vercel`; needs `DATABASE_URL`, `APP_KEY` and `APP_URL`; `APP_URL` must match the site address exactly, so update it and redeploy after a rename or domain change, or every page returns 400). The compose service below is optional and sits behind the `dashboard` profile, so `docker compose up` doesn't start it.
 
-`dashboard/` is a [Laravel Rust](https://laravel.com/rust) (beta, `laravel-rust` 0.3) app that charts required years of experience against the median advertised minimum and maximum base pay, for all companies or one. Hourly and monthly-paid roles are excluded, and years backed by fewer than 5 postings are hidden unless you toggle them on.
+`dashboard/` is a [Laravel Rust](https://laravel.com/rust) (beta, `laravel-rust` 0.3) app that charts required years of experience against the median advertised minimum and maximum base pay, for all companies or one. Hourly and monthly-paid roles are excluded, and every year is charted, however few postings back it (the tooltip gives the count).
 
 ```bash
 docker compose --profile dashboard up -d --build dashboard   # first build compiles for ~10–15 min
