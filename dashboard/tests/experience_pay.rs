@@ -101,7 +101,7 @@ async fn nvidia_counts_salaries_but_not_intern_hourly_rates(app: Application) {
 }
 
 #[laravel::test]
-async fn the_dashboard_renders_the_chart_data(app: Application) {
+async fn the_dashboard_charts_every_year(app: Application) {
     seed_jobs().await;
 
     app.get("/?company=apple")
@@ -109,8 +109,14 @@ async fn the_dashboard_renders_the_chart_data(app: Application) {
         .assert_inertia()
         .component("Dashboard")
         .equals("company", "apple")
-        .equals("minJobs", 5)
-        .has("points")
+        // Every year, however few postings back it: here two and one.
+        .equals(
+            "points",
+            json!([
+                { "years": 3, "jobs": 2, "median_min": 110000.0, "median_max": 210000.0 },
+                { "years": 5, "jobs": 1, "median_min": 150000.0, "median_max": 250000.0 },
+            ]),
+        )
         .has("months");
 }
 

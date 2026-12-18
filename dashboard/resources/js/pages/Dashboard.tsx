@@ -20,7 +20,6 @@ interface PostingMonth {
 interface Filters {
     company: Company | null;
     category: Category | null;
-    minJobs: number;
     month: string | null;
 }
 
@@ -59,17 +58,16 @@ const formatMonth = (month: string) => {
     return Number.isNaN(date.getTime()) ? month : monthLabel.format(date);
 };
 
-function query({ company, category, minJobs, month }: Filters) {
+function query({ company, category, month }: Filters) {
     return {
         ...(company ? { company } : {}),
         ...(category ? { category } : {}),
-        ...(minJobs !== 5 ? { min_jobs: minJobs } : {}),
         ...(month ? { month } : {}),
     };
 }
 
-export default function Dashboard({ points, months, company, category, minJobs, month }: Props) {
-    const filters = { company, category, minJobs, month };
+export default function Dashboard({ points, months, company, category, month }: Props) {
+    const filters = { company, category, month };
     const totalJobs = points.reduce((sum, point) => sum + point.jobs, 0);
     const payCeiling = Math.ceil(Math.max(0, ...points.map((point) => point.median_max)) / 50000) * 50000;
     const payTicks = Array.from({ length: payCeiling / 50000 + 1 }, (_, i) => i * 50000);
@@ -89,8 +87,8 @@ export default function Dashboard({ points, months, company, category, minJobs, 
                         </p>
                     </header>
 
-                    <div className="flex flex-wrap items-center gap-4 text-sm">
-                        <nav className="flex flex-wrap gap-1 rounded-lg bg-black/5 p-1 dark:bg-white/10">
+                    <div className="text-sm">
+                        <nav className="inline-flex flex-wrap gap-1 rounded-lg bg-black/5 p-1 dark:bg-white/10">
                             <Link
                                 href="/"
                                 data={query({ ...filters, company: null, category: null })}
@@ -112,17 +110,6 @@ export default function Dashboard({ points, months, company, category, minJobs, 
                                 </Link>
                             ))}
                         </nav>
-
-                        <Link
-                            href="/"
-                            data={query({ ...filters, minJobs: minJobs === 1 ? 5 : 1 })}
-                            preserveScroll
-                            className="text-[#706f6c] underline underline-offset-4 hover:text-black dark:text-[#A1A09A] dark:hover:text-white"
-                        >
-                            {minJobs === 1
-                                ? 'Hide years with fewer than 5 postings'
-                                : 'Show years with fewer than 5 postings'}
-                        </Link>
                     </div>
 
                     <MonthScroller months={months} filters={filters} />
