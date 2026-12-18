@@ -9,7 +9,9 @@ async fn seed_jobs() {
              compensation_min NUMERIC(12, 2),
              compensation_max NUMERIC(12, 2),
              compensation_text TEXT,
-             compensation_currency TEXT DEFAULT 'USD'
+             compensation_currency TEXT DEFAULT 'USD',
+             posted_at TIMESTAMPTZ,
+             first_seen_at TIMESTAMPTZ NOT NULL DEFAULT '2026-12-01'
          );
          INSERT INTO jobs (company, years_experience, compensation_min, compensation_max, compensation_text) VALUES
              ('apple', 3, 100000, 200000, 'between $100,000 and $200,000'),
@@ -108,7 +110,45 @@ async fn the_dashboard_renders_the_chart_data(app: Application) {
         .component("Dashboard")
         .equals("company", "apple")
         .equals("minJobs", 5)
-        .has("points");
+        .has("points")
+        .has("months");
+}
+
+#[laravel::test]
+async fn filters_by_posting_month(app: Application) {
+    seed_jobs().await;
+    db::query!(
+        "INSERT INTO jobs VALUES
+             ('google', 3, 300000, 400000, '$300,000 - $400,000', 'USD', '2026-10-15T12:00:00Z', '2026-12-01'),
+             ('google', 7, 310000, 410000, '$310,000 - $410,000', 'USD', NULL, '2026-11-03');"
+    )
+    .unprepared()
+    .await
+    .unwrap();
+
+    app.get("/api/experience-pay?month=2026-10&min_jobs=1")
+        .await
+        .assert_exact_json(json!([
+            { "years": 3, "jobs": 1, "median_min": 300000.0, "median_max": 400000.0 },
+        ]));
+
+    app.get("/api/experience-pay?month=2026-11&min_jobs=1")
+        .await
+        .assert_json_count(1)
+        .assert_json_path("0.years", 7);
+
+    app.get("/?month=2026-10")
+        .await
+        .assert_inertia()
+        .equals("month", "2026-10")
+        .equals(
+            "months",
+            json!([
+                { "month": "2026-10", "jobs": 1 },
+                { "month": "2026-11", "jobs": 1 },
+                { "month": "2026-12", "jobs": 4 },
+            ]),
+        );
 }
 
 #[laravel::test]
@@ -132,7 +172,12 @@ async fn amazon_microsoft_and_netflix_can_be_charted(app: Application) {
             { "years": 3, "jobs": 1, "median_min": 143700.0, "median_max": 213800.0 },
         ]));
 
-    // The monthly intern pay is left out.
+    // The monthly intern pay is left out, from the chart and the month list.
+    app.get("/?company=microsoft")
+        .await
+        .assert_inertia()
+        .equals("months", json!([{ "month": "2026-12", "jobs": 1 }]));
+
     app.get("/api/experience-pay?company=microsoft&min_jobs=1")
         .await
         .assert_exact_json(json!([
@@ -172,8 +217,10 @@ async fn big_tech_charts_its_companies_together(app: Application) {
         .assert_json_count(1)
         .assert_json_path("0.median_max", 260000.0);
 
+    // The month list counts the same postings: Apple ×3, Google, Microsoft.
     app.get("/?category=big_tech")
         .await
         .assert_inertia()
-        .equals("category", "big_tech");
+        .equals("category", "big_tech")
+        .equals("months", json!([{ "month": "2026-12", "jobs": 5 }]));
 }
